@@ -1,0 +1,27 @@
+[Unit]
+Description=Focus Fortress ($0 Self-Hosted Apple MDM + Scheduled DoH DNS + Santa Sync)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fortress
+Group=fortress
+WorkingDirectory=/opt/focus-fortress
+EnvironmentFile=/opt/focus-fortress/fortress.env
+ExecStart=/opt/focus-fortress/focus-fortress serve \
+  --config /opt/focus-fortress/config/policy.toml \
+  --db /opt/focus-fortress/data/fortress.db \
+  --bind 127.0.0.1:8443 \
+  --apns-cert /opt/focus-fortress/pki/apns.pem \
+  --apns-key /opt/focus-fortress/pki/apns.key \
+  --mdm-ca-cert /opt/focus-fortress/pki/ca.crt
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/focus-fortress/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

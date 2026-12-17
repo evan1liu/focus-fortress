@@ -1,0 +1,210 @@
+# Focus Fortress Policy Example
+# Copy to config/policy.toml and customize your domains, apps, timezone, and schedules.
+# All times are evaluated strictly in the server's IANA timezone.
+# Tightening changes apply immediately; loosening requires the weekly edit window
+# OR a mandatory cooldown_hours wait (never bypassable via the API).
+
+timezone = "America/Chicago"
+server_hostname = "focus.example.com"
+upstream_doh = "https://1.1.1.1/dns-query"
+upstream_doh_fallback = "https://1.0.0.1/dns-query"
+
+# Clamp allowed DNS TTLs for any domain in any scheduled blocklist so blocks
+# snap shut within 30 seconds instead of lingering in OS caches for 15 minutes.
+scheduled_domain_ttl_secs = 30
+
+# North Pole Security Santa (open-source macOS EndpointSecurity app blocker)
+santa_team_id = "ZMCG7MLDV9"
+santa_extension_bundle_id = "com.northpolesec.santa.daemon"
+
+[lock]
+cooldown_hours = 48
+# Optional narrow weekly window where policy edits are allowed without waiting 48h.
+# Format: "Day HH:MM-HH:MM" (empty string disables edit windows completely -> always 48h delay)
+weekly_edit_window = "Sun 16:00-16:30"
+
+# Always blocked 24/7 to prevent browsers/iOS from tunneling around locked DoH DNS
+[anti_bypass]
+always_block_domains = [
+  "mask.icloud.com",
+  "mask-h2.icloud.com",
+  "use-application-dns.net",
+]
+
+# Always ALLOWED even during full-internet blackouts (all_websites = true) so MDM APNs pushes,
+# OS clock sync, and Focus Fortress check-ins never lose connectivity.
+infra_allow_domains = [
+  "push.apple.com",
+  "courier.push.apple.com",
+  "time.apple.com",
+  "time-ios.apple.com",
+  "ocsp.apple.com",
+  "ocsp2.apple.com",
+  "certs.apple.com",
+  "valid.apple.com",
+  "api.drand.sh",
+  "drand.cloudflare.com",
+]
+
+# ============================================================================
+# BLOCKLISTS
+# ============================================================================
+
+[blocklists.short_form_videos]
+description = "24/7 permanent ban on short-form video feeds"
+domains = [
+  "instagram.com",
+  "cdninstagram.com",
+  "tiktok.com",
+  "tiktokcdn.com",
+  "tiktokcdn-us.com",
+  "tiktokv.com",
+  "musical.ly",
+  "byteoversea.com",
+]
+# Enforced via SIP-locked Chrome/Brave/Edge MDM URLBlocklist (supports exact paths)
+url_patterns = [
+  "youtube.com/shorts*",
+  "m.youtube.com/shorts*",
+  "instagram.com/*",
+  "tiktok.com/*",
+]
+# Hidden via Supervised iOS/iPadOS MDM blockedAppBundleIDs (app data preserved)
+ios_bundle_ids = [
+  "com.burbn.instagram",
+  "com.zhiliaoapp.musically",
+]
+santa_rules = []
+
+[blocklists.checks]
+description = "Social feeds and compulsive-checking sites (free only during dedicated window)"
+domains = [
+  "discord.com",
+  "discordapp.com",
+  "discordapp.net",
+  "discord.gg",
+  "facebook.com",
+  "fbcdn.net",
+  "fb.com",
+  "instagram.com",
+  "cdninstagram.com",
+  "linkedin.com",
+  "licdn.com",
+  "news.ycombinator.com",
+  "reddit.com",
+  "redd.it",
+  "redditstatic.com",
+  "redditmedia.com",
+  "snapchat.com",
+  "sc-cdn.net",
+  "snap.com",
+  "telegram.org",
+  "t.me",
+  "tiktok.com",
+  "tiktokcdn.com",
+  "twitter.com",
+  "twimg.com",
+  "t.co",
+  "x.com",
+]
+url_patterns = [
+  "discord.com/*",
+  "facebook.com/*",
+  "linkedin.com/*",
+  "news.ycombinator.com/*",
+  "reddit.com/*",
+  "snapchat.com/*",
+  "twitter.com/*",
+  "web.telegram.org/*",
+  "x.com/*",
+]
+# Run InstalledApplicationList via MDM after enrolling to auto-discover every exact iOS Bundle ID.
+ios_bundle_ids = [
+  "com.atebits.Tweetie2",
+  "com.hammerandchisel.discord",
+  "com.facebook.Facebook",
+  "com.burbn.instagram",
+  "com.linkedin.LinkedIn",
+  "com.reddit.Reddit",
+  "com.toyopagroup.picaboo",
+  "ph.telegra.Telegraph",
+  "com.zhiliaoapp.musically",
+]
+santa_rules = []
+
+[blocklists.x]
+description = "X / Twitter (extra weekend tightening)"
+domains = [
+  "x.com",
+  "twitter.com",
+  "twimg.com",
+  "t.co",
+]
+url_patterns = [
+  "x.com/*",
+  "twitter.com/*",
+]
+ios_bundle_ids = [
+  "com.atebits.Tweetie2",
+]
+santa_rules = []
+
+[blocklists.desktop_apps]
+description = "Local macOS desktop apps blocked during sleep & morning focus sessions"
+domains = []
+url_patterns = []
+ios_bundle_ids = []
+# Populate with exact SigningIDs / TeamIDs / SHA-256 hashes via scripts/mac-inspect-apps.sh
+[[blocklists.desktop_apps.santa_rules]]
+rule_type = "SIGNINGID"
+identifier = "53Q6R32WPB:com.hnc.Discord"
+custom_msg = "Focus Fortress: Discord is blocked during this focus session."
+
+# ============================================================================
+# RECURRING SCHEDULES
+# ============================================================================
+
+[[schedules]]
+id = "all_day"
+name = "All Day"
+days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+start = "00:00"
+end = "24:00"
+all_websites = false
+blocklists = ["short_form_videos"]
+
+[[schedules]]
+id = "block_distractions"
+name = "Block Distractions"
+days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+start = "19:00"
+end = "16:00"
+all_websites = false
+blocklists = ["checks", "x"]
+
+[[schedules]]
+id = "block_x_weekend"
+name = "Block X (Fri/Sat)"
+days = ["Fri", "Sat"]
+start = "18:00"
+end = "15:00"
+all_websites = false
+blocklists = ["x"]
+
+[[schedules]]
+id = "better_sleep"
+name = "Better Sleep"
+days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+start = "01:00"
+end = "07:00"
+all_websites = true
+blocklists = ["checks", "short_form_videos", "x", "desktop_apps"]
+
+[[schedules]]
+id = "good_morning"
+name = "Good Morning"
+days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+start = "06:00"
+end = "12:00"
+all_websites = false
+blocklists = ["checks", "desktop_apps"]
